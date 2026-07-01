@@ -1,0 +1,93 @@
+ecosystem:
+  name: NANDE
+  local_base: "127.0.0.1"
+  runtime: docker_compose
+
+services:
+  - id: dev_dashboard
+    name: NANDE Home
+    project_path: ../Dev_Dashboard
+    compose_service: dev_dashboard
+    local_url: "http://127.0.0.1:8101"
+    health_url: "http://127.0.0.1:8101/healthz/"
+    database: dev_dashboard
+    role: personal_operating_center
+    owns:
+      - goal
+      - habit
+      - habit_entry
+      - daily_review
+      - weekly_reflection
+      - project_snapshot
+    env_url_key: DEV_DASHBOARD_URL
+
+  - id: knowledge_system
+    name: Knowledge System
+    project_path: ../knowledge_System
+    compose_service: knowledge_system
+    local_url: "http://127.0.0.1:8102"
+    health_url: "http://127.0.0.1:8102/healthz/"
+    database: knowledge_system
+    role: connected_thinking_pkm
+    owns:
+      - pkm_note
+      - hub_note
+      - wiki_link
+      - backlink
+      - pkm_tag
+    env_url_key: KNOWLEDGE_SYSTEM_URL
+
+  - id: knowledge_base
+    name: Knowledge Base
+    project_path: ../knowledge_base
+    compose_service: knowledge_base
+    local_url: "http://127.0.0.1:8103"
+    health_url: "http://127.0.0.1:8103/healthz/"
+    database: knowledge_base
+    role: reference_library
+    owns:
+      - reference_note
+      - reference_tag
+      - note_comment
+      - vote
+      - favorite
+    env_url_key: KNOWLEDGE_BASE_URL
+
+  - id: team_task_manager
+    name: Team Task Manager
+    project_path: ../Team_Task_Manager
+    compose_service: team_task_manager
+    local_url: "http://127.0.0.1:8104"
+    health_url: "http://127.0.0.1:8104/healthz/"
+    readiness_url: "http://127.0.0.1:8104/readyz/"
+    database: team_task_manager
+    role: execution_and_collaboration
+    owns:
+      - workspace
+      - membership
+      - invitation
+      - project
+      - task
+      - task_comment
+      - activity_log
+    env_url_key: TASK_MANAGER_URL
+
+reference_model:
+  required_fields:
+    - service
+    - object_type
+    - object_ref
+    - title
+    - url
+  optional_fields:
+    - relationship
+    - summary
+    - updated_at
+  relationships:
+    - related
+    - source
+    - supports
+    - blocks
+    - implements
+    - documents
+    - inspired_by

@@ -1,0 +1,165 @@
+name: nande_ecosystem
+
+x-django-common: &django-common
+  DEBUG: "False"
+  DB_WAIT_ATTEMPTS: "40"
+  DB_WAIT_DELAY: "1"
+  PORT: "8000"
+  WEB_CONCURRENCY: "2"
+  SECURE_PROXY_SSL_HEADER: "False"
+  SECURE_SSL_REDIRECT: "False"
+  SECURE_HSTS_SECONDS: "0"
+  SECURE_HSTS_INCLUDE_SUBDOMAINS: "False"
+  SECURE_HSTS_PRELOAD: "False"
+  SESSION_COOKIE_SECURE: "False"
+  CSRF_COOKIE_SECURE: "False"
+  TIME_ZONE: "Asia/Yekaterinburg"
+  DEV_DASHBOARD_URL: ${DEV_DASHBOARD_URL:-http://127.0.0.1:8101}
+  KNOWLEDGE_SYSTEM_URL: ${KNOWLEDGE_SYSTEM_URL:-http://127.0.0.1:8102}
+  KNOWLEDGE_BASE_URL: ${KNOWLEDGE_BASE_URL:-http://127.0.0.1:8103}
+  TASK_MANAGER_URL: ${TASK_MANAGER_URL:-http://127.0.0.1:8104}
+  ECOSYSTEM_HEALTH_TIMEOUT: ${ECOSYSTEM_HEALTH_TIMEOUT:-0.8}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-nande_ecosystem}
+    ports:
+      - "${POSTGRES_HOST_PORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-nande_ecosystem}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  dev_dashboard:
+    build:
+      context: ../Dev_Dashboard
+      dockerfile: Dockerfile
+    environment:
+      <<: *django-common
+      SECRET_KEY: ${DEV_DASHBOARD_SECRET_KEY:-local-dev-dashboard-secret-change-me}
+      ECOSYSTEM_CURRENT_SERVICE: dev_dashboard
+      DEV_DASHBOARD_HEALTH_URL: http://dev-dashboard:8000/healthz/
+      KNOWLEDGE_SYSTEM_HEALTH_URL: http://knowledge-system:8000/healthz/
+      KNOWLEDGE_BASE_HEALTH_URL: http://knowledge-base:8000/healthz/
+      TASK_MANAGER_HEALTH_URL: http://team-task-manager:8000/healthz/
+      TASK_MANAGER_READINESS_URL: http://team-task-manager:8000/readyz/
+      DEV_DASHBOARD_SUMMARY_URL: http://dev-dashboard:8000/ecosystem/summary/
+      KNOWLEDGE_SYSTEM_SUMMARY_URL: http://knowledge-system:8000/ecosystem/summary/
+      KNOWLEDGE_BASE_SUMMARY_URL: http://knowledge-base:8000/ecosystem/summary/
+      TASK_MANAGER_SUMMARY_URL: http://team-task-manager:8000/ecosystem/summary/
+      ALLOWED_HOSTS: "127.0.0.1,localhost,dev_dashboard,dev-dashboard"
+      CSRF_TRUSTED_ORIGINS: "http://127.0.0.1:${DEV_DASHBOARD_PORT:-8101},http://localhost:${DEV_DASHBOARD_PORT:-8101}"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/dev_dashboard
+    ports:
+      - "${DEV_DASHBOARD_PORT:-8101}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      default:
+        aliases:
+          - dev-dashboard
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz/', timeout=3).read()\""]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+    restart: unless-stopped
+
+  knowledge_system:
+    build:
+      context: ../knowledge_System
+      dockerfile: Dockerfile
+    environment:
+      <<: *django-common
+      SECRET_KEY: ${KNOWLEDGE_SYSTEM_SECRET_KEY:-local-knowledge-system-secret-change-me}
+      ECOSYSTEM_CURRENT_SERVICE: knowledge_system
+      ALLOWED_HOSTS: "127.0.0.1,localhost,knowledge_system,knowledge-system"
+      CSRF_TRUSTED_ORIGINS: "http://127.0.0.1:${KNOWLEDGE_SYSTEM_PORT:-8102},http://localhost:${KNOWLEDGE_SYSTEM_PORT:-8102}"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/knowledge_system
+    ports:
+      - "${KNOWLEDGE_SYSTEM_PORT:-8102}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      default:
+        aliases:
+          - knowledge-system
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz/', timeout=3).read()\""]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+    restart: unless-stopped
+
+  knowledge_base:
+    build:
+      context: ../knowledge_base
+      dockerfile: Dockerfile
+    environment:
+      <<: *django-common
+      SECRET_KEY: ${KNOWLEDGE_BASE_SECRET_KEY:-local-knowledge-base-secret-change-me}
+      ECOSYSTEM_CURRENT_SERVICE: knowledge_base
+      ALLOWED_HOSTS: "127.0.0.1,localhost,knowledge_base,knowledge-base"
+      CSRF_TRUSTED_ORIGINS: "http://127.0.0.1:${KNOWLEDGE_BASE_PORT:-8103},http://localhost:${KNOWLEDGE_BASE_PORT:-8103}"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/knowledge_base
+    ports:
+      - "${KNOWLEDGE_BASE_PORT:-8103}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      default:
+        aliases:
+          - knowledge-base
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz/', timeout=3).read()\""]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+    restart: unless-stopped
+
+  team_task_manager:
+    build:
+      context: ../Team_Task_Manager
+      dockerfile: Dockerfile
+    environment:
+      <<: *django-common
+      DJANGO_SECRET_KEY: ${TEAM_TASK_MANAGER_SECRET_KEY:-local-team-task-manager-secret-change-me}
+      ECOSYSTEM_CURRENT_SERVICE: team_task_manager
+      ALLOWED_HOSTS: "127.0.0.1,localhost,team_task_manager,team-task-manager"
+      CSRF_TRUSTED_ORIGINS: "http://127.0.0.1:${TEAM_TASK_MANAGER_PORT:-8104},http://localhost:${TEAM_TASK_MANAGER_PORT:-8104}"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/team_task_manager
+      DB_SSL_REQUIRE: "False"
+    ports:
+      - "${TEAM_TASK_MANAGER_PORT:-8104}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      default:
+        aliases:
+          - team-task-manager
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz/', timeout=3).read()\""]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
